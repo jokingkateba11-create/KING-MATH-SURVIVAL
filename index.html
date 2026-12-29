@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d1c">
+    <title>KING MATH SURVIVAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="header">
+    <a href="#" class="logo" onclick="location.reload();return false">
+        KING <span>MATH</span>
+    </a>
+
+    <div class="header-right">
+        <span class="edition">SURVIVAL GAME</span>
+        <button class="sound-btn" id="btnSon" onclick="basculerSon()">🔊</button>
+    </div>
+</header>
+
+<main class="container">
+
+    <!-- ACCUEIL -->
+    <section id="accueil" class="screen active">
+        <div class="hero">
+            <div class="crown">♛</div>
+            <span class="subtitle">LE JEU DE SURVIE MATHÉMATIQUE</span>
+            <h1>KING MATH<br><span>SURVIVAL</span></h1>
+
+            <p class="description">
+                Réfléchis vite. Réponds juste.
+                Survis aux défis et deviens le champion.
+            </p>
+
+            <button class="main-btn" onclick="afficherConfiguration()">
+                COMMENCER LA PARTIE
+            </button>
+
+            <button id="btnReprendre" class="secondary-btn hidden"
+                    onclick="reprendrePartie()">
+                ↻ REPRENDRE MA PARTIE
+            </button>
+        </div>
+
+        <div class="rules">
+            <div>⏱️ 30 secondes</div>
+            <div>⭐ 2 points</div>
+            <div>🏆 Survie</div>
+        </div>
+    </section>
+
+
+    <!-- CONFIGURATION -->
+    <section id="configuration" class="screen">
+        <div class="section-title">
+            <span>01 / CONFIGURATION</span>
+            <h2>Prépare les joueurs</h2>
+            <p>Choisis le nombre de participants et leurs noms.</p>
+        </div>
+
+        <div class="panel">
+            <label for="nombreJoueurs">Nombre de joueurs</label>
+
+            <input type="number" id="nombreJoueurs"
+                   min="2" max="20" value="4">
+
+            <button class="secondary-btn" onclick="genererJoueurs()">
+                CONFIRMER
+            </button>
+
+            <div id="listeNoms" class="players-inputs"></div>
+
+            <button id="btnLancer" class="main-btn hidden"
+                    onclick="commencerPartie()">
+                LANCER LA PARTIE
+            </button>
+        </div>
+    </section>
+
+
+    <!-- QUESTION ET CHRONOMETRE -->
+    <section id="question" class="screen">
+
+        <div class="game-top">
+            <span id="niveauLabel">NIVEAU 1</span>
+            <span id="mancheLabel">MANCHE 1 / 5</span>
+        </div>
+
+        <div class="timer-panel">
+            <div class="timer-circle" id="timerCircle">
+                <span id="timer">30</span>
+                <small>SECONDES</small>
+            </div>
+            <p id="timerMessage">Réfléchissez à la réponse !</p>
+        </div>
+
+        <div class="question-panel">
+            <span id="typeQuestion">MATHÉMATIQUES</span>
+            <h2 id="questionTexte">Question</h2>
+            <p>Tous les joueurs doivent trouver la réponse.</p>
+        </div>
+
+        <div class="players-status">
+            <h3>Participants en jeu</h3>
+            <div id="statutJoueurs"></div>
+        </div>
+
+    </section>
+
+
+    <!-- PASSAGE DU TELEPHONE -->
+    <section id="passage" class="screen">
+        <div class="section-title">
+            <span>02 / TOUR INDIVIDUEL</span>
+            <h2>Passage du téléphone</h2>
+        </div>
+
+        <div class="private-card">
+            <div class="lock-icon">🔒</div>
+            <p>LE TÉLÉPHONE EST DESTINÉ À</p>
+
+            <h1 id="joueurActuelNom">JOUEUR</h1>
+
+            <p class="private-description">
+                Assure-toi que personne ne regarde ton écran.
+                Appuie sur le bouton lorsque tu es prêt.
+            </p>
+
+            <button class="main-btn" onclick="confirmerIdentite()">
+                C'EST MOI
+            </button>
+        </div>
+    </section>
+
+
+    <!-- REPONSE -->
+    <section id="reponse" class="screen">
+        <div class="answer-header">
+            <span>RÉPONSE PERSONNELLE</span>
+            <span id="progressionReponse">1 / 4</span>
+        </div>
+
+        <h2 id="nomRepondant">Joueur</h2>
+
+        <div class="answer-question">
+            <p>QUESTION</p>
+            <h3 id="questionPourJoueur"></h3>
+        </div>
+
+        <div class="panel">
+            <label for="reponseJoueur">Entre ta réponse</label>
+
+            <input type="text" id="reponseJoueur"
+                   placeholder="Écris ta réponse..."
+                   autocomplete="off">
+
+            <button class="main-btn" onclick="validerReponse()">
+                VALIDER MA RÉPONSE
+            </button>
+
+            <button class="secondary-btn" onclick="passerQuestion()">
+                JE NE SAIS PAS
+            </button>
+        </div>
+
+        <div class="privacy-note">
+            🔒 Ta réponse restera cachée jusqu'à la correction.
+        </div>
+    </section>
+
+
+    <!-- CONFIRMATION -->
+    <section id="confirmation" class="screen">
+        <div class="confirmation-icon">✓</div>
+        <h2>Réponse enregistrée !</h2>
+        <p>Ta réponse est protégée.</p>
+        <p id="confirmationMessage"></p>
+
+        <button class="main-btn" onclick="continuerApresReponse()">
+            CONTINUER
+        </button>
+    </section>
+
+
+    <!-- CORRECTION -->
+    <section id="correction" class="screen">
+        <div class="section-title">
+            <span>03 / CORRECTION</span>
+            <h2>Découvrons les réponses</h2>
+            <p>Voici la solution de cette manche.</p>
+        </div>
+
+        <div class="correction-card">
+            <span id="correctionType">MATHÉMATIQUES</span>
+            <h2 id="correctionQuestion"></h2>
+
+            <div class="correct-answer">
+                <small>BONNE RÉPONSE</small>
+                <h1 id="bonneReponse"></h1>
+            </div>
+
+            <div class="explanation">
+                <h3>Explication</h3>
+                <p id="explicationTexte"></p>
+            </div>
+        </div>
+
+        <h3 class="correction-title">Résultats des joueurs</h3>
+        <div id="correctionJoueurs"></div>
+
+        <button class="main-btn" onclick="continuerApresCorrection()">
+            QUESTION SUIVANTE
+        </button>
+    </section>
+
+
+    <!-- CLASSEMENT -->
+    <section id="resultats" class="screen">
+        <div class="section-title">
+            <span>04 / CLASSEMENT</span>
+            <h2>Fin des 5 manches</h2>
+            <p>Voici les performances des joueurs.</p>
+        </div>
+
+        <div class="ranking-info">
+            <div>⭐ 2 points par bonne réponse</div>
+            <div>⚠️ Moins de 5 points : élimination</div>
+        </div>
+
+        <div id="resultatsListe" class="results-list"></div>
+
+        <div id="resumeElimination" class="result-summary"></div>
+
+        <button class="main-btn" id="btnSuite"
+                onclick="continuerPartie()">
+            VALIDER LES RÉSULTATS
+        </button>
+    </section>
+
+
+    <!-- VICTOIRE -->
+    <section id="victoire" class="screen">
+        <div class="winner-crown">👑</div>
+
+        <p class="subtitle">CHAMPION DE KING MATH</p>
+
+        <h1 id="nomChampion">CHAMPION</h1>
+
+        <p id="scoreChampion"></p>
+
+        <div class="winner-message">
+            Tu as survécu à tous les défis !
+        </div>
+
+        <div id="historiqueChampion"></div>
+
+        <button class="main-btn" onclick="recommencerJeu()">
+            NOUVELLE PARTIE
+        </button>
+    </section>
+
+</main>
+
+<footer>
+    KING MATH SURVIVAL © 2026
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
