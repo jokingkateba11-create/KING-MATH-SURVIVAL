@@ -1,13 +1,15 @@
-
 "use strict";
 
 /* ==========================================
-   KING MATH SURVIVAL 2.0
-   MOTEUR COMPLET
+   KING MATH SURVIVAL 2.1
+   CHRONOMETRE INDIVIDUEL DE 5 SECONDES
 ========================================== */
 
 const $ = id => document.getElementById(id);
 const CLE = "KING_MATH_SURVIVAL_V2";
+
+const TEMPS_REFLEXION = 30;
+const TEMPS_REPONSE = 5;
 
 let joueurs = [];
 let banque = {};
@@ -21,9 +23,13 @@ let questionActuelle = null;
 let participantsTour = [];
 let indexJoueur = 0;
 
-let tempsRestant = 30;
+let tempsRestant = TEMPS_REFLEXION;
 let finChrono = null;
 let chronometre = null;
+
+let finChronoReponse = null;
+let chronometreReponse = null;
+let tempsRestantReponse = TEMPS_REPONSE;
 
 let sonActif = true;
 let phase = "accueil";
@@ -31,6 +37,7 @@ let partieTerminee = false;
 
 let derniereElimination = [];
 let correctionFaite = false;
+let reponseEnCours = false;
 
 
 /* ==========================================
@@ -79,7 +86,6 @@ function obtenirParticipants() {
 
 /* ==========================================
    BANQUE DE 250 QUESTIONS
-   50 QUESTIONS PAR NIVEAU
 ========================================== */
 
 function ajouterQuestion(n, type, q, a, explication) {
@@ -107,8 +113,6 @@ function creerBanqueQuestions() {
         const a = 12 + i * 2;
         const b = 3 + (i % 9);
         const n = i + 3;
-
-        /* NIVEAU 1 : FACILE */
 
         switch (i % 5) {
 
@@ -157,8 +161,6 @@ function creerBanqueQuestions() {
                 );
                 break;
         }
-
-        /* NIVEAU 2 : INTERMEDIAIRE */
 
         const x = 10 + i * 3;
         const y = 2 + (i % 8);
@@ -211,8 +213,6 @@ function creerBanqueQuestions() {
                 break;
         }
 
-        /* NIVEAU 3 : AVANCE */
-
         const z = i + 5;
 
         switch (i % 5) {
@@ -263,8 +263,6 @@ function creerBanqueQuestions() {
                 break;
         }
 
-        /* NIVEAU 4 : DIFFICILE */
-
         const v = i + 5;
 
         switch (i % 5) {
@@ -314,8 +312,6 @@ function creerBanqueQuestions() {
                 );
                 break;
         }
-
-        /* NIVEAU 5 : EXPERT */
 
         const w = i + 2;
 
@@ -387,6 +383,8 @@ function sauvegarderPartie() {
         indexJoueur,
         tempsRestant,
         finChrono,
+        tempsRestantReponse,
+        finChronoReponse,
         sonActif,
         phase,
         partieTerminee,
@@ -448,8 +446,13 @@ function reprendrePartie() {
     participantsTour = d.participantsTour || [];
     indexJoueur = d.indexJoueur || 0;
 
-    tempsRestant = d.tempsRestant;
+    tempsRestant = d.tempsRestant ?? TEMPS_REFLEXION;
     finChrono = d.finChrono;
+
+    tempsRestantReponse =
+        d.tempsRestantReponse ?? TEMPS_REPONSE;
+
+    finChronoReponse = d.finChronoReponse || null;
 
     sonActif = d.sonActif !== false;
     phase = d.phase;
@@ -486,7 +489,15 @@ function restaurerEcran() {
 
         case "reponse":
             afficherEcran("reponse");
-            afficherInformationsReponse();
+            afficherInformationsReponse(false);
+
+            if (finChronoReponse && Date.now() < finChronoReponse) {
+                lancerChronometreReponse(
+                    (finChronoReponse - Date.now()) / 1000
+                );
+            } else {
+                tempsEcouleReponse();
+            }
             break;
 
         case "confirmation":
@@ -636,6 +647,7 @@ function commencerPartie() {
     }
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
 
     joueurs = noms.map((nom, index) => ({
         id: index + 1,
@@ -658,6 +670,7 @@ function commencerPartie() {
 
     partieTerminee = false;
     correctionFaite = false;
+    finChronoReponse = null;
 
     preparerNouvelleManche();
 }
@@ -707,6 +720,7 @@ function obtenirQuestion() {
 function preparerNouvelleManche() {
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
 
     if (joueursActifs().length <= 1) {
         terminerPartie();
@@ -721,6 +735,8 @@ function preparerNouvelleManche() {
     indexJoueur = 0;
 
     correctionFaite = false;
+    finChronoReponse = null;
+    tempsRestantReponse = TEMPS_REPONSE;
 
     joueurs.forEach(j => {
         j.reponseActuelle = null;
@@ -732,7 +748,7 @@ function preparerNouvelleManche() {
     afficherEcran("question");
     actualiserQuestion();
 
-    lancerChronometre(30);
+    lancerChronometre(TEMPS_REFLEXION);
     sauvegarderPartie();
 }
 
@@ -775,10 +791,10 @@ function afficherStatutJoueurs() {
 
 
 /* ==========================================
-   CHRONOMETRE DE 30 SECONDES
+   CHRONOMETRE COLLECTIF DE 30 SECONDES
 ========================================== */
 
-function lancerChronometre(duree = 30) {
+function lancerChronometre(duree = TEMPS_REFLEXION) {
 
     clearInterval(chronometre);
 
@@ -803,7 +819,6 @@ function lancerChronometre(duree = 30) {
             $("timerCircle").classList.add("warning");
 
             if (tempsRestant > 0) jouerSon(350, 0.07);
-
         }
 
         if (tempsRestant <= 0) {
@@ -813,11 +828,12 @@ function lancerChronometre(duree = 30) {
             $("timerMessage").textContent = "Temps écoulé !";
 
             commencerPassage();
+            return;
         }
 
         sauvegarderPartie();
 
-    }, 1000);
+    }, 250);
 }
 
 
@@ -858,19 +874,22 @@ function confirmerIdentite() {
 
     const joueur = obtenirParticipants()[indexJoueur];
 
-    if (!joueur) return;
+    if (!joueur || joueur.reponseActuelle !== null) return;
 
-    afficherInformationsReponse();
+    afficherInformationsReponse(true);
 
     phase = "reponse";
 
     afficherEcran("reponse");
-    sauvegarderPartie();
+
+    // Le chronomètre individuel commence maintenant.
+    lancerChronometreReponse(TEMPS_REPONSE);
 
     $("reponseJoueur").focus();
+    sauvegarderPartie();
 }
 
-function afficherInformationsReponse() {
+function afficherInformationsReponse(nouvelleReponse = true) {
 
     const joueur = obtenirParticipants()[indexJoueur];
 
@@ -884,7 +903,118 @@ function afficherInformationsReponse() {
     $("progressionReponse").textContent =
         `${indexJoueur + 1} / ${obtenirParticipants().length}`;
 
-    $("reponseJoueur").value = "";
+    if (nouvelleReponse) {
+        $("reponseJoueur").value = "";
+    }
+
+    $("reponseJoueur").disabled = false;
+    $("btnValiderReponse").disabled = false;
+    $("btnJeNeSaisPas").disabled = false;
+}
+
+
+/* ==========================================
+   CHRONOMETRE INDIVIDUEL DE 5 SECONDES
+========================================== */
+
+function lancerChronometreReponse(duree = TEMPS_REPONSE) {
+
+    clearInterval(chronometreReponse);
+
+    reponseEnCours = true;
+
+    tempsRestantReponse = Math.max(0, duree);
+    finChronoReponse = Date.now() + duree * 1000;
+
+    const panneau = $("individualTimer");
+
+    panneau.classList.remove("urgent");
+
+    $("timerReponse").textContent =
+        Math.ceil(tempsRestantReponse);
+
+    $("timerReponseBar").style.width =
+        (tempsRestantReponse / TEMPS_REPONSE * 100) + "%";
+
+    $("messageTimerReponse").textContent =
+        "Tu as 5 secondes pour répondre !";
+
+    chronometreReponse = setInterval(() => {
+
+        if (!reponseEnCours || phase !== "reponse") {
+            clearInterval(chronometreReponse);
+            return;
+        }
+
+        const millisecondes = Math.max(
+            0,
+            finChronoReponse - Date.now()
+        );
+
+        tempsRestantReponse = millisecondes / 1000;
+
+        const secondes = Math.ceil(tempsRestantReponse);
+
+        $("timerReponse").textContent = secondes;
+
+        $("timerReponseBar").style.width =
+            (tempsRestantReponse / TEMPS_REPONSE * 100) + "%";
+
+        if (secondes <= 2) {
+            $("individualTimer").classList.add("urgent");
+            $("messageTimerReponse").textContent =
+                "Dépêche-toi ! Le temps passe !";
+        }
+
+        if (secondes > 0 && secondes <= 3) {
+            jouerSon(450, 0.06);
+        }
+
+        if (millisecondes <= 0) {
+            clearInterval(chronometreReponse);
+            tempsEcouleReponse();
+            return;
+        }
+
+        // Sauvegarde périodique du temps restant.
+        if (secondes !== tempsRestantReponseSauvegarde) {
+            tempsRestantReponseSauvegarde = secondes;
+            sauvegarderPartie();
+        }
+
+    }, 100);
+}
+
+let tempsRestantReponseSauvegarde = null;
+
+
+/* ==========================================
+   FIN DU TEMPS INDIVIDUEL
+========================================== */
+
+function tempsEcouleReponse() {
+
+    if (!reponseEnCours || phase !== "reponse") return;
+
+    reponseEnCours = false;
+
+    clearInterval(chronometreReponse);
+
+    tempsRestantReponse = 0;
+    finChronoReponse = null;
+
+    $("timerReponse").textContent = "0";
+    $("timerReponseBar").style.width = "0%";
+    $("messageTimerReponse").textContent = "Temps écoulé !";
+
+    $("reponseJoueur").disabled = true;
+    $("btnValiderReponse").disabled = true;
+    $("btnJeNeSaisPas").disabled = true;
+
+    jouerSon(220, 0.4);
+
+    // Réponse vide = mauvaise réponse = 0 point.
+    enregistrerReponse("", true);
 }
 
 
@@ -925,11 +1055,20 @@ function reponseCorrecte(reponse) {
    ENREGISTREMENT DES REPONSES
 ========================================== */
 
-function enregistrerReponse(reponse) {
+function enregistrerReponse(reponse, tempsEcoule = false) {
 
     const joueur = obtenirParticipants()[indexJoueur];
 
     if (!joueur || joueur.reponseActuelle !== null) return;
+
+    // Arrêter le chronomètre individuel.
+    reponseEnCours = false;
+
+    clearInterval(chronometreReponse);
+
+    finChronoReponse = null;
+
+    tempsRestantReponse = 0;
 
     joueur.reponseActuelle = reponse;
 
@@ -938,19 +1077,45 @@ function enregistrerReponse(reponse) {
         manche,
         question: questionActuelle.q,
         reponse,
-        solution: questionActuelle.a
+        solution: questionActuelle.a,
+        tempsEcoule
     });
 
-    phase = "confirmation";
+    $("reponseJoueur").disabled = true;
+    $("btnValiderReponse").disabled = true;
+    $("btnJeNeSaisPas").disabled = true;
 
-    $("confirmationMessage").textContent =
-        "Passe maintenant le téléphone au prochain joueur.";
+    if (tempsEcoule) {
+
+        $("titreConfirmation").textContent = "Temps écoulé !";
+
+        $("confirmationMessage").textContent =
+            "Tu n'as pas répondu dans les 5 secondes. Ta réponse vaut 0 point. Passe le téléphone au prochain joueur.";
+
+    } else {
+
+        $("titreConfirmation").textContent = "Réponse enregistrée !";
+
+        $("confirmationMessage").textContent =
+            "Ta réponse est protégée. Passe maintenant le téléphone au prochain joueur.";
+    }
+
+    phase = "confirmation";
 
     afficherEcran("confirmation");
     sauvegarderPartie();
 }
 
 function validerReponse() {
+
+    if (!reponseEnCours || phase !== "reponse") return;
+
+    // Vérification supplémentaire : le délai peut être dépassé
+    // entre deux actualisations de l'écran.
+    if (Date.now() >= finChronoReponse) {
+        tempsEcouleReponse();
+        return;
+    }
 
     const reponse = $("reponseJoueur").value.trim();
 
@@ -959,16 +1124,22 @@ function validerReponse() {
         return;
     }
 
-    enregistrerReponse(reponse);
+    enregistrerReponse(reponse, false);
 }
 
 function passerQuestion() {
-    enregistrerReponse("");
+
+    if (!reponseEnCours || phase !== "reponse") return;
+
+    enregistrerReponse("", false);
 }
 
 function continuerApresReponse() {
 
     indexJoueur++;
+
+    tempsRestantReponse = TEMPS_REPONSE;
+    finChronoReponse = null;
 
     afficherPassage();
 }
@@ -981,6 +1152,7 @@ function continuerApresReponse() {
 function terminerCorrection() {
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
 
     if (correctionFaite) {
         afficherCorrection();
@@ -1091,6 +1263,7 @@ function trierJoueurs() {
 function afficherResultats() {
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
 
     phase = "resultats";
 
@@ -1130,6 +1303,7 @@ function afficherResultats() {
         "Les joueurs ayant moins de 5 points sur les cinq manches seront éliminés. Les autres continueront.";
 
     $("btnSuite").textContent = "VALIDER LES ÉLIMINATIONS";
+    $("btnSuite").onclick = continuerPartie;
 
     sauvegarderPartie();
 }
@@ -1156,9 +1330,6 @@ function appliquerEliminations() {
 
     let egaliteSauvee = false;
 
-    // Si tous les joueurs sont éliminés,
-    // on conserve ceux qui ont le meilleur score.
-
     if (survivants.length === 0) {
 
         egaliteSauvee = true;
@@ -1175,6 +1346,11 @@ function appliquerEliminations() {
         });
 
         survivants = joueursActifs();
+
+        // Seuls les joueurs réellement éliminés restent éliminés.
+        derniereElimination = joueurs
+            .filter(j => !j.actif)
+            .map(j => j.id);
     }
 
     joueurs.forEach(joueur => {
@@ -1190,7 +1366,7 @@ function appliquerEliminations() {
 
 
 /* ==========================================
-   ANIMATION ET VALIDATION
+   VALIDATION DES RESULTATS
 ========================================== */
 
 function continuerPartie() {
@@ -1219,6 +1395,7 @@ function continuerPartie() {
 
         $("resultatsListe").querySelectorAll(".result-player")
             .forEach(ligne => {
+
                 const nom = ligne.querySelector("strong")?.textContent || "";
 
                 if (elimines.some(j => nom.endsWith(j.nom))) {
@@ -1237,7 +1414,6 @@ function continuerPartie() {
         `;
 
         $("btnSuite").textContent = "PASSER AU PROCHAIN NIVEAU";
-
         $("btnSuite").onclick = lancerCycleSuivant;
 
         sauvegarderPartie();
@@ -1268,6 +1444,9 @@ function lancerCycleSuivant() {
 function terminerPartie() {
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
+
+    reponseEnCours = false;
 
     partieTerminee = true;
     phase = "victoire";
@@ -1326,6 +1505,9 @@ function afficherVictoire() {
 function recommencerJeu() {
 
     clearInterval(chronometre);
+    clearInterval(chronometreReponse);
+
+    reponseEnCours = false;
 
     localStorage.removeItem(CLE);
 
@@ -1338,6 +1520,9 @@ function recommencerJeu() {
 
     partieTerminee = false;
     phase = "accueil";
+
+    finChrono = null;
+    finChronoReponse = null;
 
     $("nombreJoueurs").value = 4;
     $("listeNoms").innerHTML = "";
